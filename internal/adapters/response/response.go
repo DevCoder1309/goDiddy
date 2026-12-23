@@ -10,81 +10,88 @@ import (
 	"godiddy/internal/service"
 )
 
-func ConstructResponse(h *domain.Header, q *[]domain.Question) (*domain.Response, error) {
-
+func ConstructResponse(h *domain.Header, q *[]domain.Question) (*[]domain.Response, error) {
 	resH := *h
 	resQ := *q
-	var res *domain.Response
+
+	var answers []domain.Answer
 
 	ctx := context.Background()
-
 	records := service.RecordHelper(repository.St{}, ctx)
 
-	var rawIpData string
-	for _, ques := range(*q){
-		for _, itr := range *records{
-			if ques.QName == itr.Name && ques.QType == itr.Type {
-				rawIpData = itr.Addr
-				break
-			}else{
-				rawIpData = ""
+	for _, ques := range resQ {
+		var rawData string
+		var recordFound bool
+		var domainExists bool
+
+		for _, itr := range *records {
+			if ques.QName == itr.Name {
+				domainExists = true
+
+				if(ques.QType == itr.Type) {
+					rawData = itr.Addr
+					recordFound = true
+					break
+				}
 			}
 		}
-	
 
-		var flags uint16
-		var anCount uint16
-
-		if len(rawIpData) == 0 {
-			flags = 0x8183
-			anCount = 0
+		if !domainExists {
+			resH.Flags = 0x8183 //(NXDOMAIN) (RCODE=3)
+		}else if(domainExists && !recordFound){
+			resH.Flags = 0x8180 //(NOERROR)
 		}else{
-			flags = 0x8180
-			anCount = 1
+			resH.Flags = 0x8180 //(NOERROR)
 		}
 
-		// fmt.Println(q.QName)
-		resH.Flags = flags
-		resH.QDCount = 1
-		resH.ANCount = anCount
-		resH.NSCount = 0
-		resH.ARCount = 0
+		var rData net.IP
+		var rdLength uint16
 
-		var rawDataToParse net.IP
-		var rVarLength uint16
-		// fmt.Println(q.QType)
-		if ques.QType == uint16(28) {
-			rawDataToParse = net.ParseIP(rawIpData).To16()
-			rVarLength = 16
-			// fmt.Println(rawDataToParse)
-		}else if(ques.QType == uint16(1)){
-			rawDataToParse = net.ParseIP(rawIpData).To4()
-			rVarLength = 4
-		}else if(ques.QType == uint16(5)){
-			rawDataToParse = encodeName.EncodeName(rawIpData)
-			// fmt.Printf("this is the raw data %v", rawDataToParse)
-			rVarLength = uint16(len(encodeName.EncodeName(rawIpData)))
+		switch ques.QType {
+		case 28:
+			rData = net.ParseIP(rawData).To16()
+			rdLength = 16
+
+		case 1:
+			rData = net.ParseIP(rawData).To4()
+			rdLength = 4
+
+		case 5:
+			rData = net.IP(encodeName.EncodeName(rawData))
+			rdLength = uint16(len(rData))
 		}
-		rdata := rawDataToParse
-		var rdlength uint16 = rVarLength
+
+		if rData == nil {
+			continue
+		}
 
 		answer := domain.Answer{
 			Name:     ques.QName,
 			Type:     ques.QType,
 			Class:    ques.QClass,
 			TTL:      300,
-			RDLength: rdlength,
-			RData:    rdata,
+			RDLength: rdLength,
+			RData:    rData,
 		}
 
-		res = domain.NewResponse(
-			resH,
-			resQ,
-			[]domain.Answer{answer},
-			[]string{},
-			[]string{},
-		)
+		answers = append(answers, answer)
 	}
 
-	return res, nil
+	resH.QDCount = uint16(len(resQ))
+
+	resH.ANCount = uint16(len(answers))
+	resH.NSCount = 0
+	resH.ARCount = 0
+
+	p := domain.NewResponse(
+		resH,
+		resQ,
+		answers,
+		[]string{},
+		[]string{},
+	)
+
+	res := []domain.Response{*p}
+
+	return &res, nil
 }

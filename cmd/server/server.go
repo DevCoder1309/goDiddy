@@ -37,16 +37,17 @@ func Run() {
 			os.Exit(1)
 		}
 
-		var response *domain.Response
+		var response *[]domain.Response
 
 		questions, err:= decoder.DecodeStruct.DecodeQuestion(decoder.DecodeStruct{}, p.data, header.QDCount)
 		response, err = utils.Pass(header, questions)
 		if err != nil {
 			os.Exit(1)
 		}
-		sentResponse := encode.EncodeResponse(response)
-		go sendResponse(ln, p.addr, sentResponse)
-
+		sentResponses := encode.EncodeResponse(response)
+		for _, sentResponse := range(sentResponses){
+			go sendResponse(ln, p.addr, sentResponse)
+		}
 		// if err != nil {
 		// 	os.Exit(1)
 		// }

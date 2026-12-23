@@ -7,7 +7,7 @@ import (
 )
 
 
-func EncodeResponse(resp *domain.Response) []byte {
+func EncodeIndividualResponse(resp *domain.Response) []byte {
 	buf := make([]byte, 0, 512)
 	header := make([]byte, 12)
 
@@ -33,25 +33,33 @@ func EncodeResponse(resp *domain.Response) []byte {
 		qclass := make([]byte, 2)
 		binary.BigEndian.PutUint16(qclass, val.QClass)
 		buf = append(buf, qclass...)
+	}
 
-		for _, answers := range resp.Answers {
-			pointer := uint16(0xC000 | 12)
+	for _, answers := range resp.Answers {
+		pointer := uint16(0xC000 | 12)
 			
-			// tempName := encodeName.EncodeName(answers.Name)
-			rightShiftVal := byte(pointer >> 8)
-			leftVal := byte(pointer)
-			buf = append(buf, rightShiftVal, leftVal)
+		// tempName := encodeName.EncodeName(answers.Name)
+		rightShiftVal := byte(pointer >> 8)
+		leftVal := byte(pointer)
+		buf = append(buf, rightShiftVal, leftVal)
 
-			tmp := make([]byte, 10)
+		tmp := make([]byte, 10)
 
-			binary.BigEndian.PutUint16(tmp[0:2], answers.Type)
-			binary.BigEndian.PutUint16(tmp[2:4], answers.Class)
-			binary.BigEndian.PutUint32(tmp[4:8], answers.TTL)
-			binary.BigEndian.PutUint16(tmp[8:10], answers.RDLength)
+		binary.BigEndian.PutUint16(tmp[0:2], answers.Type)
+		binary.BigEndian.PutUint16(tmp[2:4], answers.Class)
+		binary.BigEndian.PutUint32(tmp[4:8], answers.TTL)
+		binary.BigEndian.PutUint16(tmp[8:10], answers.RDLength)
 
-			buf = append(buf, tmp...)
-			buf = append(buf, answers.RData...)
-		}
+		buf = append(buf, tmp...)
+		buf = append(buf, answers.RData...)
 	}
 	return buf
+}
+
+func EncodeResponse(resp *[]domain.Response) [][]byte {
+	var newBuf [][]byte
+	for _, msg := range(*resp){
+		newBuf = append(newBuf, EncodeIndividualResponse(&msg))
+	}
+	return newBuf
 }
