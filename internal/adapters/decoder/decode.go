@@ -3,7 +3,6 @@ package decoder
 
 import (
 	"encoding/binary"
-	"fmt"
 	"godiddy/internal/core/domain"
 	"godiddy/internal/ports"
 )
@@ -76,8 +75,6 @@ func (d DecodeStruct) DecodeQuestion(buf []byte, count uint16) (*[]domain.Questi
 
         mainPtr = offset
     }
-
-	fmt.Println(masterdata)
 
     return &masterdata, nil
 }

@@ -18,12 +18,12 @@ func ConstructResponse(h *domain.Header, q *[]domain.Question) (*[]domain.Respon
 
 	ctx := context.Background()
 	records := service.RecordHelper(repository.St{}, ctx)
+	var hasNXDomain bool
 
 	for _, ques := range resQ {
 		var rawData string
 		var recordFound bool
 		var domainExists bool
-
 		for _, itr := range *records {
 			if ques.QName == itr.Name {
 				domainExists = true
@@ -37,11 +37,11 @@ func ConstructResponse(h *domain.Header, q *[]domain.Question) (*[]domain.Respon
 		}
 
 		if !domainExists {
-			resH.Flags = 0x8183 //(NXDOMAIN) (RCODE=3)
+			hasNXDomain = true
 		}else if(domainExists && !recordFound){
-			resH.Flags = 0x8180 //(NOERROR)
+			hasNXDomain = false //(NOERROR)
 		}else{
-			resH.Flags = 0x8180 //(NOERROR)
+			hasNXDomain = false //(NOERROR)
 		}
 
 		var rData net.IP
@@ -61,6 +61,10 @@ func ConstructResponse(h *domain.Header, q *[]domain.Question) (*[]domain.Respon
 			rdLength = uint16(len(rData))
 		}
 
+		if !recordFound {
+			continue
+		}
+
 		if rData == nil {
 			continue
 		}
@@ -75,6 +79,12 @@ func ConstructResponse(h *domain.Header, q *[]domain.Question) (*[]domain.Respon
 		}
 
 		answers = append(answers, answer)
+	}
+
+	if hasNXDomain {
+		resH.Flags = 0x8183
+	}else{
+		resH.Flags = 0x8180
 	}
 
 	resH.QDCount = uint16(len(resQ))
